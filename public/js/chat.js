@@ -1630,7 +1630,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                const data = await response.json();
+                const data = await response.json().catch(() => ({}));
+
+                if (response.status === 429) {
+                    const retryHeader = Number(response.headers.get('Retry-After') || 0);
+                    const retryAfter = Number(data?.retry_after || retryHeader || 0);
+                    const fallbackRateLimitMsg = retryAfter > 0
+                        ? `Anda mengirim pesan terlalu cepat. Mohon tunggu ${retryAfter} detik sebelum mengirim pesan lagi.`
+                        : 'Anda mengirim pesan terlalu cepat. Mohon tunggu beberapa detik lagi.';
+                    showError(data?.message || fallbackRateLimitMsg);
+                    input.focus();
+                    return;
+                }
 
                 if (!response.ok) {
                     const errorMessage = data?.errors?.body?.[0] || data?.errors?.reply_to_id?.[0] || data?.message || 'Gagal mengirim pesan.';

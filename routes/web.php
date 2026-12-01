@@ -21,7 +21,7 @@ Route::get('/', function () {
 
 // Rute Autentikasi
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login-attempt')->name('login.submit');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Rute Dashboard & Chat Real-Time (Personal & Grup KRS)
@@ -29,11 +29,11 @@ Route::middleware(EnsureSsoAuthenticated::class)->group(function (): void {
     Route::get('/dashboard', [ChatController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/contacts-summary', [ChatController::class, 'contactsSummary'])->name('chat.contacts');
     Route::post('/dashboard/sync-groups', [GroupController::class, 'syncKrs'])->name('groups.sync');
-    Route::get('/api/search', [\App\Http\Controllers\ChatController::class, 'search'])->name('api.search');
+    Route::get('/api/search', [\App\Http\Controllers\ChatController::class, 'search'])->middleware('throttle:chat-search')->name('api.search');
 
     Route::get('/dashboard/{receiver_id}', [ChatController::class, 'show'])->name('chat.show');
     Route::get('/dashboard/{receiver_id}/messages', [ChatController::class, 'fetchMessages'])->name('chat.messages');
-    Route::post('/dashboard/{receiver_id}', [ChatController::class, 'sendMessage'])->name('chat.send');
+    Route::post('/dashboard/{receiver_id}', [ChatController::class, 'sendMessage'])->middleware('throttle:chat-send')->name('chat.send');
 });
 
 // Rute Development (Hanya aktif saat APP_ENV=local; otomatis 404 di production/testing)
