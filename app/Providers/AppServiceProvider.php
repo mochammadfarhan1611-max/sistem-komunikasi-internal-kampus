@@ -84,11 +84,20 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Ambil kunci identifikasi pengguna untuk pembatasan kuota per akun (atau IP jika tamu).
+     * Ambil kunci identifikasi pengguna untuk pembatasan kuota per akun (mendukung session SSO web maupun token Sanctum).
      */
     private function resolveUserRateLimitKey(Request $request): string
     {
-        $identifier = session('sso_user.identifier') ?? auth()->id() ?? $request->ip();
+        $authenticatedUser = $request->user();
+        $userIdentifier = $authenticatedUser instanceof \App\Models\User
+            ? $authenticatedUser->chatIdentifier()
+            : $authenticatedUser?->getAuthIdentifier();
+
+        $identifier = session('sso_user.identifier')
+            ?? $userIdentifier
+            ?? auth()->id()
+            ?? $request->ip();
+
         $clean = trim((string) $identifier);
 
         return $clean !== '' ? $clean : (string) $request->ip();

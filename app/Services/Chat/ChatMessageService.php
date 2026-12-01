@@ -31,7 +31,7 @@ class ChatMessageService
      */
     public function loadGroupHistory(Group $group, User $currentUser, array $directory): array
     {
-        $this->markGroupRead($group->id, (string) $currentUser->id);
+        $this->markGroupRead($group->id, $currentUser->chatIdentifier());
 
         $rawGroupMessages = GroupMessage::query()
             ->with('replyTo')
@@ -70,7 +70,7 @@ class ChatMessageService
      */
     public function loadDirectHistory(string $receiverId, User $currentUser): array
     {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $directory = $this->portalService->getDirectoryContacts();
 
         $rawDirectMessages = Message::query()
@@ -117,7 +117,7 @@ class ChatMessageService
      */
     public function sendGroupMessage(Group $group, User $currentUser, string $body, ?int $replyToId): array
     {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
 
         if ($replyToId !== null) {
             $belongsToSameGroup = GroupMessage::where('id', $replyToId)->where('group_id', $group->id)->exists();
@@ -167,7 +167,7 @@ class ChatMessageService
      */
     public function sendDirectMessage(string $receiverId, User $currentUser, string $body, ?int $replyToId): array
     {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $receiverProfile = $this->portalService->findUserByIdentifier($receiverId);
         abort_if(! $receiverProfile, 404, 'Kontak tidak ditemukan.');
 
@@ -216,7 +216,7 @@ class ChatMessageService
         int $beforeId,
         bool $markReadOnly
     ): array {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $directory = $this->portalService->getDirectoryContacts();
 
         $this->markGroupRead($group->id, $userId);
@@ -283,7 +283,7 @@ class ChatMessageService
         int $beforeId,
         bool $markReadOnly
     ): array {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
 
         $this->markDirectMessagesRead($receiverId, $userId);
         $directory = $this->portalService->getDirectoryContacts();
@@ -412,7 +412,7 @@ class ChatMessageService
 
         $senderIdentifier = (string) $msg->sender_identifier;
         $senderName = $this->portalService->getLocalUserName($senderIdentifier)
-            ?? ($currentUser && (string) $currentUser->id === $senderIdentifier ? (string) $currentUser->nama_lengkap : $senderIdentifier);
+            ?? ($currentUser && $currentUser->chatIdentifier() === $senderIdentifier ? (string) $currentUser->nama_lengkap : $senderIdentifier);
 
         $replyTo = $msg->relationLoaded('replyTo') ? $msg->replyTo : ($msg->reply_to_id ? $msg->replyTo()->first() : null);
 

@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $table = 'users';
 
@@ -194,5 +195,43 @@ class User extends Authenticatable
         }
 
         return (string) ($this->role?->deskripsi ?? $this->email_kampus);
+    }
+
+    /**
+     * Ambil string identifier kanonik pengguna untuk percakapan DM & Grup (kompatibel Web SSO maupun Eloquent Sanctum).
+     */
+    public function chatIdentifier(): string
+    {
+        $candidate = $this->identifier ?? $this->username ?? $this->nim ?? $this->nidn_nip ?? $this->id;
+
+        return trim((string) $candidate);
+    }
+
+    /**
+     * Ringkasan profil pengguna untuk respons JSON Stateless REST API (`/api/v1/*`).
+     *
+     * @return array<string, mixed>
+     */
+    public function toApiSummary(): array
+    {
+        $this->loadMissing(['role', 'prodi', 'fakultas', 'unitKampus']);
+        $identifier = $this->chatIdentifier();
+
+        return [
+            'identifier' => $identifier,
+            'username' => (string) ($this->username ?: $identifier),
+            'nama_lengkap' => (string) ($this->nama_lengkap ?: $this->name ?: $identifier),
+            'initials' => $this->initials(),
+            'role' => $this->roleName(),
+            'role_label' => $this->roleLabel(),
+            'identity_number' => $this->identityNumber(),
+            'identity_badge' => $this->identityBadge(),
+            'affiliation' => $this->affiliationLabel(),
+            'prodi' => $this->prodi?->nama_prodi,
+            'fakultas' => $this->fakultas?->nama_fakultas,
+            'tahun_angkatan' => $this->tahun_angkatan,
+            'email_kampus' => $this->email_kampus,
+            'status_akun' => (string) ($this->status_akun ?: 'Aktif'),
+        ];
     }
 }

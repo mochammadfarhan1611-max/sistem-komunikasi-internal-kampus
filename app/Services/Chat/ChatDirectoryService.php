@@ -69,7 +69,7 @@ class ChatDirectoryService
      */
     public function ensureUserKrsSynced(User $currentUser): void
     {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $role = strtolower($currentUser->roleName());
 
         $needsSync = ! session('krs_synced');
@@ -175,7 +175,7 @@ class ChatDirectoryService
      */
     public function resolveGroupChatTarget(int $groupId, User $currentUser): array
     {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $group = $this->findAuthorizedGroup($groupId, $userId);
 
         // Sinkronisasi otomatis nama asli seluruh anggota grup dari DB Lokal / API Kampus UNUJA
@@ -244,7 +244,7 @@ class ChatDirectoryService
             return $profile;
         }
 
-        if ($currentUser && (string) $currentUser->id === $senderIdentifier) {
+        if ($currentUser && $currentUser->chatIdentifier() === $senderIdentifier) {
             $bestName = $localRealName ?? (string) $currentUser->nama_lengkap;
 
             return [
@@ -384,7 +384,7 @@ class ChatDirectoryService
         int $offset,
         int $limit
     ): array {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $ringkasanKontak = $this->getContactsSummary($userId);
 
         // Jika keyword kosong:
@@ -796,7 +796,7 @@ class ChatDirectoryService
      */
     public function buildSidebarData(User $currentUser, ?User $activeReceiver = null, string $requestedCategory = 'all'): array
     {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
         $ringkasanKontak = $this->getContactsSummary($userId);
 
         $baseContacts = $this->getBaseContacts($currentUser, $activeReceiver, 'all', $ringkasanKontak);
@@ -874,7 +874,7 @@ class ChatDirectoryService
         string $requestedCategory = 'all',
         ?SupportCollection $prefetchedRingkasan = null
     ): Collection {
-        $userId = (string) $currentUser->id;
+        $userId = $currentUser->chatIdentifier();
 
         $ringkasanKontak = $prefetchedRingkasan ?? $this->getContactsSummary($userId);
         $items = [];
@@ -1004,6 +1004,84 @@ class ChatDirectoryService
             'semester'      => 'Ganjil',
             'kode_semester' => '20261',
             'is_aktif'      => true,
+        ];
+    }
+
+    /**
+     * Daftar kontak/grup terpaginasi untuk Stateless REST API (`GET /api/v1/contacts`) tanpa ketergantungan session web.
+     *
+     * @return array<string, mixed>
+     */
+    public function listApiContacts(
+        User $currentUser,
+        string $rawFilter = 'all',
+        string $rawQuery = '',
+        int $page = 1,
+        int $perPage = 40
+    ): array {
+        $filterMap = [
+            'all' => 'all',
+            'semua' => 'all',
+            'dosen' => 'Dosen',
+            'mahasiswa' => 'Mahasiswa',
+            'staff_unit' => 'Staff_Unit',
+            'layanan' => 'Staff_Unit',
+            'group' => 'Group',
+            'grup' => 'Group',
+        ];
+
+        $normalizedFilter = $filterMap[strtolower(trim($rawFilter))] ?? 'all';
+        $cleanQuery = trim($rawQuery);
+        $safePage = max(1, $page);
+        $safePerPage = min(60, max(1, $perPage));
+        $offset = ($safePage - 1) * $safePerPage;
+
+        $rawResult = $this->searchContacts($currentUser, $cleanQuery, $normalizedFilter, $offset, $safePerPage);
+        $items = array_values((array) ($rawResult['results'] ?? []));
+
+        // Pada mode tanpa kata kunci & filter Staff_Unit/Group, saring hasil sesuai role yang diminta
+        if ($cleanQuery === '' && in_array($normalizedFilter, ['Staff_Unit', 'Group'], true)) {
+            $filtered = array_values(array_filter(
+                $items,
+                static fn (array $item): bool => strcasecmp((string) ($item['role'] ?? ''), $normalizedFilter) === 0
+            ));
+            $total = count($filtered);
+            $paged = array_slice($filtered, $offset, $safePerPage);
+
+            return [
+                'filter' => $normalizedFilter,
+                'q' => $cleanQuery,
+                'page' => $safePage,
+                'per_page' => $safePerPage,
+                'total' => $total,
+                'has_more' => ($offset + count($paged)) < $total,
+                'data' => $paged,
+            ];
+        }
+
+        if ($cleanQuery === '' && $normalizedFilter === 'all') {
+            $total = count($items);
+            $paged = array_slice($items, $offset, $safePerPage);
+
+            return [
+                'filter' => $normalizedFilter,
+                'q' => $cleanQuery,
+                'page' => $safePage,
+                'per_page' => $safePerPage,
+                'total' => $total,
+                'has_more' => ($offset + count($paged)) < $total,
+                'data' => $paged,
+            ];
+        }
+
+        return [
+            'filter' => $normalizedFilter,
+            'q' => $cleanQuery,
+            'page' => $safePage,
+            'per_page' => $safePerPage,
+            'total' => (int) ($rawResult['total'] ?? count($items)),
+            'has_more' => (bool) ($rawResult['has_more'] ?? false),
+            'data' => $items,
         ];
     }
 

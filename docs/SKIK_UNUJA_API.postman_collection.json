@@ -1,0 +1,462 @@
+{
+  "info": {
+    "_postman_id": "9f82b1d0-4a12-4d3e-b8c4-7120a5c9e101",
+    "name": "SKIK UNUJA — Microservices API Collection (v1)",
+    "description": "Koleksi Postman resmi untuk demonstrasi arsitektur Microservices Sistem Komunikasi Internal Kampus (SKIK) UNUJA:\n1. SKIK Communication API (:8000) — Stateless REST API dengan Laravel Sanctum Bearer Token.\n2. Audit & Analytics Service (:8001) — Microservice mandiri kedua dengan Database-per-Service (SQLite terisolasi) dan proteksi X-Service-Key.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "audit_base_url",
+      "value": "http://127.0.0.1:8001",
+      "type": "string"
+    },
+    {
+      "key": "bearer_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "audit_api_key",
+      "value": "YOUR_AUDIT_SERVICE_API_KEY",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - SKIK Communication API (:8000)",
+      "description": "Endpoint Stateless REST API (`/api/v1/*`) menggunakan autentikasi Laravel Sanctum Bearer Token.",
+      "item": [
+        {
+          "name": "1. Issue Token (POST /api/v1/auth/token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json && json.access_token) {",
+                  "        pm.collectionVariables.set('bearer_token', json.access_token);",
+                  "        console.log('Bearer token berhasil disimpan ke collection variable {{bearer_token}}');",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"2421400177\",\n    \"password\": \"2421400177\",\n    \"device_name\": \"postman-demo\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/token",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "token"
+              ]
+            },
+            "description": "Autentikasi pengguna sivitas akademika dan simpan otomatis `access_token` ke variabel `{{bearer_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Current Profile (GET /api/v1/me)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "Ambil profil ringkas pengguna aktif berdasarkan Bearer Token Sanctum."
+          },
+          "response": []
+        },
+        {
+          "name": "3. List Contacts & Groups (GET /api/v1/contacts)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/contacts?filter=all&q=&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "contacts"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "all",
+                  "description": "all | Dosen | Mahasiswa | Staff_Unit | Group"
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "Kata kunci pencarian opsional (nama / NIM / NIDN / mata kuliah)"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Daftar kontak DM, Unit Layanan, Grup Kelas, dan Perwalian PA dengan filter & pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Get Messages History (GET /api/v1/messages/{receiver_id})",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/messages/unit_baak",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "unit_baak"
+              ],
+              "query": [
+                {
+                  "key": "before_id",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "after_id",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Ambil riwayat pesan DM (`unit_baak` / NIM / NIDN) atau Grup (`group_1`)."
+          },
+          "response": []
+        },
+        {
+          "name": "5. Send Message (POST /api/v1/messages/{receiver_id})",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"message\": \"Assalamualaikum, izin menanyakan jadwal validasi KRS semester ini.\",\n    \"reply_to_id\": null\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/messages/unit_baak",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "messages",
+                "unit_baak"
+              ]
+            },
+            "description": "Kirim pesan DM atau Grup via Stateless API (otomatis broadcast Reverb & kirim metadata ke Audit Service tanpa membocorkan isi pesan)."
+          },
+          "response": []
+        },
+        {
+          "name": "6. Revoke Token / Logout (POST /api/v1/auth/logout)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Cabut `currentAccessToken()` Sanctum sehingga token tidak dapat dipakai lagi."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Audit & Analytics Service (:8001)",
+      "description": "Endpoint Microservice Audit & Analytics mandiri dengan database `audit.sqlite` terpisah dan otorisasi `X-Service-Key`.",
+      "item": [
+        {
+          "name": "1. Health Check (GET /api/v1/health)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_base_url}}/api/v1/health",
+              "host": [
+                "{{audit_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "Endpoint publik pemeriksaan status service dan koneksi database `audit.sqlite`."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Record Audit Event (POST /api/v1/events)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Service-Key",
+                "value": "{{audit_api_key}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"event_type\": \"chat.dm_sent\",\n    \"actor_identifier\": \"2421400177\",\n    \"actor_role\": \"Mahasiswa\",\n    \"target_identifier\": \"unit_baak\",\n    \"channel_type\": \"dm\",\n    \"is_reply\": false\n}"
+            },
+            "url": {
+              "raw": "{{audit_base_url}}/api/v1/events",
+              "host": [
+                "{{audit_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ]
+            },
+            "description": "Catat metadata event komunikasi (otomatis membuang field sensitif seperti `message`, `body`, `content`, `password`)."
+          },
+          "response": []
+        },
+        {
+          "name": "3. List Recent Audit Events (GET /api/v1/events)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Service-Key",
+                "value": "{{audit_api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_base_url}}/api/v1/events?limit=20",
+              "host": [
+                "{{audit_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "event_type",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "actor_identifier",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Ambil daftar log event terbaru dengan filter opsional `event_type`, `actor_identifier`, dan `limit` (maks 100)."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Analytics Summary (GET /api/v1/analytics/summary)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Service-Key",
+                "value": "{{audit_api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{audit_base_url}}/api/v1/analytics/summary",
+              "host": [
+                "{{audit_base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analytics",
+                "summary"
+              ]
+            },
+            "description": "Rekap analitik agregat: total event, breakdown per tipe, perbandingan DM vs Grup, jumlah aktor unik, top 5 target tersibuk, dan aktivitas per jam."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
