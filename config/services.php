@@ -42,4 +42,11 @@ return [
         'x_token' => env('UNUJA_X_TOKEN'),
     ],
 
+    'audit' => [
+        'enabled' => filter_var(env('AUDIT_SERVICE_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'base_url' => env('AUDIT_SERVICE_URL', 'http://127.0.0.1:8001'),
+        'api_key' => env('AUDIT_SERVICE_API_KEY'),
+        'timeout' => (float) env('AUDIT_SERVICE_TIMEOUT', 1.5),
+    ],
+
 ];

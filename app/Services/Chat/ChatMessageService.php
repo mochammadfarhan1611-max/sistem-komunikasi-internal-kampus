@@ -8,6 +8,7 @@ use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Message;
 use App\Models\User;
+use App\Services\Audit\AuditServiceClient;
 use App\Services\UnujaPortalService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection as SupportCollection;
@@ -19,6 +20,7 @@ class ChatMessageService
     public function __construct(
         private UnujaPortalService $portalService,
         private ChatDirectoryService $directoryService,
+        private AuditServiceClient $auditClient,
     ) {}
 
     /**
@@ -147,6 +149,14 @@ class ChatMessageService
             // Jangan gagalkan penyimpanan pesan jika server Reverb sedang mati
         }
 
+        $this->auditClient->recordEvent('chat.group_sent', [
+            'actor_identifier' => $userId,
+            'actor_role' => $currentUser->roleName(),
+            'target_identifier' => 'group_'.$group->id,
+            'channel_type' => 'group',
+            'is_reply' => $replyToId !== null,
+        ]);
+
         return $formattedMessage;
     }
 
@@ -182,6 +192,14 @@ class ChatMessageService
         } catch (\Throwable $e) {
             // Jangan gagalkan penyimpanan pesan jika server Reverb sedang mati
         }
+
+        $this->auditClient->recordEvent('chat.dm_sent', [
+            'actor_identifier' => $userId,
+            'actor_role' => $currentUser->roleName(),
+            'target_identifier' => $receiverId,
+            'channel_type' => 'dm',
+            'is_reply' => $replyToId !== null,
+        ]);
 
         return $formattedMessage;
     }

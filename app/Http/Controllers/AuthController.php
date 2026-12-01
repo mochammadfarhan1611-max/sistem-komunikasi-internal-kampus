@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Events\UserSsoAuthenticated;
 use App\Models\User;
+use App\Services\Audit\AuditServiceClient;
 use App\Services\UnujaPortalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,10 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private AuditServiceClient $auditClient,
+    ) {}
+
     public function showLoginForm(): View|RedirectResponse
     {
         if (session()->has('sso_user')) {
@@ -46,12 +51,28 @@ class AuthController extends Controller
 
         // Verifikasi password ketat dengan Hash::check tanpa bypass plaintext
         if (! $user || empty($user->password) || ! Hash::check($password, (string) $user->password)) {
+            $this->auditClient->recordEvent('auth.login_failed', [
+                'actor_identifier' => $identifier !== '' ? $identifier : 'unknown',
+                'actor_role' => $user?->roleName(),
+                'channel_type' => 'auth',
+                'ip_address' => $request->ip(),
+                'metadata' => ['reason' => 'invalid_credentials'],
+            ]);
+
             return back()->withErrors([
                 'username' => 'Identitas atau kata sandi yang Anda masukkan tidak valid.',
             ])->onlyInput('username');
         }
 
         if (($user->status_akun ?? 'Aktif') !== 'Aktif') {
+            $this->auditClient->recordEvent('auth.login_failed', [
+                'actor_identifier' => $identifier,
+                'actor_role' => $user->roleName(),
+                'channel_type' => 'auth',
+                'ip_address' => $request->ip(),
+                'metadata' => ['reason' => 'inactive_account'],
+            ]);
+
             return back()->withErrors([
                 'username' => 'Akun Anda berstatus nonaktif. Silakan hubungi Helpdesk IT.',
             ])->onlyInput('username');
@@ -86,15 +107,36 @@ class AuthController extends Controller
 
         UserSsoAuthenticated::dispatch($userProfile);
 
+        $this->auditClient->recordEvent('auth.login_success', [
+            'actor_identifier' => $canonicalIdentifier,
+            'actor_role' => $roleName,
+            'channel_type' => 'auth',
+            'ip_address' => $request->ip(),
+        ]);
+
         return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse
     {
+        $actorIdentifier = trim((string) (
+            session('sso_user.identifier')
+            ?? Auth::user()?->username
+            ?? 'unknown'
+        ));
+        $actorRole = session('sso_user.role');
+
         Auth::logout();
         $request->session()->forget('sso_user');
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        $this->auditClient->recordEvent('auth.logout', [
+            'actor_identifier' => $actorIdentifier !== '' ? $actorIdentifier : 'unknown',
+            'actor_role' => is_string($actorRole) ? $actorRole : null,
+            'channel_type' => 'auth',
+            'ip_address' => $request->ip(),
+        ]);
 
         return redirect()->route('login');
     }
